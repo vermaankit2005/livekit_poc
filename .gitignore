@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Local model caches (whisper weights download here on first run)
+.cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Logs
+*.log
+
+# NOTE: .env IS committed on purpose — it only holds the local livekit-server
+# dev key/secret (devkey/secret), which are public dev defaults, not real secrets.

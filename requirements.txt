@@ -1,0 +1,18 @@
+# ---- LiveKit Agents (orchestration) -------------------------------------
+# Pinned to a known-good 1.6.x. The [openai,silero] extras pull the matching
+# plugin packages (livekit-plugins-openai, livekit-plugins-silero).
+livekit-agents[openai,silero]==1.6.2
+
+# Token minting for the local web client (server.py).
+livekit-api>=1.0.0
+
+# ---- Local STT ----------------------------------------------------------
+# faster-whisper runs Whisper locally on CPU (int8). Pulls ctranslate2 + av.
+faster-whisper==1.1.1
+
+# ---- Misc ---------------------------------------------------------------
+python-dotenv>=1.0.0
+
+# NOTE on TTS: Kokoro runs as a Docker container (Kokoro-FastAPI) and is reached
+# over its OpenAI-compatible HTTP API, so it needs NO Python package here.
+# NOTE on LLM: Ollama runs as its own local service (also no Python package).

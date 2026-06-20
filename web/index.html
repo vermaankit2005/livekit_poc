@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Airbnb Voice Agent (local POC)</title>
+  <!-- LiveKit browser SDK (UMD build). Loaded from CDN on first run; cached after. -->
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+    h1 { font-size: 1.4rem; }
+    button { font-size: 1rem; padding: 12px 22px; border-radius: 10px; border: 0; cursor: pointer; }
+    #connect { background:#ff385c; color:#fff; }
+    #disconnect { background:#444; color:#fff; }
+    .row { display:flex; gap:10px; align-items:center; margin: 16px 0; flex-wrap: wrap; }
+    #status { padding: 6px 12px; border-radius: 999px; background:#eee; color:#333; font-size:.9rem; }
+    #log { margin-top: 20px; border-top: 1px solid #ccc; padding-top: 12px; }
+    .msg { margin: 8px 0; }
+    .msg .who { font-weight: 600; }
+    .you { color:#0a7; }
+    .agent { color:#ff385c; }
+    #mic { width: 14px; height: 14px; border-radius: 50%; background:#bbb; display:inline-block; }
+    #mic.live { background:#16c60c; box-shadow: 0 0 8px #16c60c; }
+  </style>
+</head>
+<body>
+  <h1>🏠 Airbnb Voice Agent — local POC</h1>
+  <p>Click <b>Connect &amp; Talk</b>, allow the microphone, then just speak. The agent
+     greets you and helps you find &amp; book a stay.</p>
+
+  <div class="row">
+    <input id="name" placeholder="your name (optional)" />
+    <button id="connect">Connect &amp; Talk</button>
+    <button id="disconnect" style="display:none">Disconnect</button>
+  </div>
+  <div class="row">
+    <span id="status">idle</span>
+    <span id="mic" title="mic"></span>
+  </div>
+
+  <div id="log"></div>
+
+  <script>
+    const { Room, RoomEvent, Track, createLocalAudioTrack } = LivekitClient;
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (s) => ($("status").textContent = s);
+
+    let room = null;
+
+    function logMsg(who, text, cls) {
+      if (!text) return;
+      const div = document.createElement("div");
+      div.className = "msg";
+      div.innerHTML = `<span class="who ${cls}">${who}:</span> <span>${text}</span>`;
+      $("log").appendChild(div);
+      div.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+
+    async function connect() {
+      setStatus("getting token…");
+      const ident = encodeURIComponent($("name").value.trim() || "guest");
+      const res = await fetch(`/token?identity=${ident}`);
+      const { token, url } = await res.json();
+
+      room = new Room({ adaptiveStream: true, dynacast: true });
+
+      // Play the agent's voice as it arrives.
+      room.on(RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind === Track.Kind.Audio) {
+          const el = track.attach();
+          el.autoplay = true;
+          document.body.appendChild(el);
+        }
+      });
+
+      // Live transcriptions (both your speech and the agent's replies).
+      room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
+        const isAgent = participant && participant.isAgent;
+        const text = segments.map((s) => s.text).join(" ");
+        const final = segments.every((s) => s.final);
+        if (final) logMsg(isAgent ? "Agent" : "You", text, isAgent ? "agent" : "you");
+      });
+
+      room.on(RoomEvent.Disconnected, () => setStatus("disconnected"));
+
+      setStatus("connecting…");
+      await room.connect(url, token);
+
+      // Publish the microphone.
+      const mic = await createLocalAudioTrack();
+      await room.localParticipant.publishTrack(mic);
+      $("mic").classList.add("live");
+
+      setStatus("connected — say hi 👋");
+      $("connect").style.display = "none";
+      $("disconnect").style.display = "inline-block";
+    }
+
+    async function disconnect() {
+      if (room) await room.disconnect();
+      $("mic").classList.remove("live");
+      setStatus("idle");
+      $("connect").style.display = "inline-block";
+      $("disconnect").style.display = "none";
+    }
+
+    $("connect").onclick = () => connect().catch((e) => { setStatus("error: " + e.message); console.error(e); });
+    $("disconnect").onclick = disconnect;
+  </script>
+</body>
+</html>

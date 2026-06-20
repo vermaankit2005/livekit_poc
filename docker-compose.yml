@@ -1,0 +1,24 @@
+# Runs the two infra services this POC needs, locally and free:
+#   - livekit-server in dev mode (fixed devkey/secret, ws://localhost:7880)
+#   - Kokoro-FastAPI (local neural TTS, OpenAI-compatible at :8880)
+#
+# Start both with:   docker compose up
+# (Ollama + the Python agent run on the host, not here.)
+
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    # --node-ip 127.0.0.1 makes the server advertise localhost (not its internal
+    # Docker IP 172.x) in WebRTC ICE candidates, so the browser/agent on the host
+    # can actually reach the media ports. Without it you get
+    # "could not establish pc connection".
+    command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+    ports:
+      - "7880:7880"      # signaling / WebSocket + HTTP
+      - "7881:7881"      # TCP fallback for WebRTC
+      - "7882:7882/udp"  # primary WebRTC media (UDP)
+
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    ports:
+      - "8880:8880"      # OpenAI-compatible TTS: /v1/audio/speech
